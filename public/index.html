@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NetAcad Progress Automator</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">NA</div>
+      <div>
+        <h1>NetAcad Progress Automator</h1>
+        <p class="subtitle">Local progress tracker &amp; lesson UI assistant</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="pill-browser" class="pill pill-muted">Browser: closed</span>
+      <span id="pill-auth" class="pill pill-muted">Auth: unknown</span>
+      <span id="pill-runner" class="pill pill-muted">Runner: idle</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-launch" class="btn btn-primary">Launch Chrome</button>
+      <button id="btn-close-browser" class="btn btn-secondary">Close Browser</button>
+      <button id="btn-refresh" class="btn btn-ghost">Refresh</button>
+    </div>
+  </header>
+
+  <section class="chrome-strip">
+    <div class="chrome-strip-row">
+      <label class="chrome-mode-label">
+        <span>Google Chrome Connection</span>
+        <select id="browser-mode">
+          <option value="chrome_dedicated">Google Chrome — Dedicated Persistent Profile (Recommended)</option>
+          <option value="chrome_cdp">Attach to Running Chrome via CDP (localhost:9222)</option>
+          <option value="chrome_custom_dir">Google Chrome — Custom Profile Directory</option>
+        </select>
+      </label>
+      <div id="chrome-mode-note" class="chrome-note">
+        Launches Google Chrome with a dedicated persistent profile (<code>.chrome-profile</code>). Sign into your Cisco/Google account once and it stays saved without conflicting with your open Chrome windows.
+      </div>
+    </div>
+
+    <div id="chrome-cdp-fields" class="chrome-extra hidden">
+      <div class="chrome-extra-grid">
+        <label class="field">
+          <span>CDP URL</span>
+          <input id="input-cdp-url" type="url" value="http://127.0.0.1:9222" />
+        </label>
+        <div class="field field-grow">
+          <span>PowerShell command to launch Chrome with remote debugging</span>
+          <div class="cmd-row">
+            <input id="input-cdp-command" type="text" readonly />
+            <button id="btn-copy-cdp" type="button" class="btn btn-secondary btn-sm">Copy Command</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="chrome-custom-fields" class="chrome-extra hidden">
+      <div class="chrome-extra-grid">
+        <label class="field field-grow">
+          <span>Custom Chrome User Data Directory</span>
+          <input id="input-user-data-dir" type="text" placeholder="C:\Path\To\CustomChromeProfile" />
+        </label>
+        <label class="field">
+          <span>Profile Directory Name (optional)</span>
+          <input id="input-profile-dir" type="text" value="Default" placeholder="Default" />
+        </label>
+      </div>
+      <div class="chrome-note warn-note">
+        Note: Chrome 136+ blocks remote debugging on the default Chrome <code>User Data</code> folder. Use a custom folder or the Dedicated Persistent Profile above.
+      </div>
+    </div>
+  </section>
+
+  <section id="guard-banner" class="guard-banner hidden" role="alert">
+    <div class="guard-text">
+      <strong id="guard-title">Action Required</strong>
+      <p id="guard-reason"></p>
+    </div>
+    <div class="guard-actions">
+      <button id="btn-banner-advance" class="btn btn-success hidden">Finished — Advance &amp; Resume</button>
+      <button id="btn-banner-resume" class="btn btn-warning">Resume Automation</button>
+      <button id="btn-banner-stop" class="btn btn-secondary">Stop</button>
+    </div>
+  </section>
+
+  <main class="grid">
+    <!-- Left Column -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Progress &amp; Enrolled Courses</h2>
+        <div class="btn-group">
+          <button id="btn-scan-courses" class="btn btn-secondary btn-sm">Scan Courses</button>
+          <a href="/api/export/markdown" class="btn btn-ghost btn-sm">Export MD</a>
+          <a href="/api/export/json" class="btn btn-ghost btn-sm">Export JSON</a>
+        </div>
+      </div>
+
+      <div class="progress-summary">
+        <div class="progress-header">
+          <span id="active-course-title" class="course-name">No course scanned yet</span>
+          <span id="active-course-pct" class="pct-label">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="active-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="progress-subrow">
+          <span>Reading Topics</span>
+          <span id="reading-progress-pct" class="pct-sub">0%</span>
+        </div>
+        <div class="progress-track progress-track-sm">
+          <div id="reading-progress-bar" class="progress-fill progress-fill-reading" style="width: 0%"></div>
+        </div>
+        <div class="progress-stats">
+          <span id="stat-completed">Completed: 0</span>
+          <span id="stat-reading">Reading: 0/0</span>
+          <span id="stat-assessments">Quizzes/Labs: 0/0</span>
+          <span id="stat-reported">Reported: —</span>
+        </div>
+        <div class="quick-jump-row">
+          <button id="btn-next-reading" class="btn btn-secondary btn-sm">Next Reading</button>
+          <button id="btn-next-assessment" class="btn btn-secondary btn-sm">Next Quiz / Lab</button>
+        </div>
+      </div>
+
+      <div class="url-bar">
+        <input id="input-nav-url" type="url" placeholder="https://www.netacad.com/..." />
+        <button id="btn-nav-go" class="btn btn-secondary btn-sm">Go</button>
+      </div>
+
+      <div id="courses-list" class="list-box empty-state">
+        Click <strong>Launch Chrome</strong>, log into NetAcad manually, then click <strong>Scan Courses</strong>.
+      </div>
+    </section>
+
+    <!-- Right Column: Controls -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Automation Controls</h2>
+        <span class="badge-safe">Quizzes &amp; CAPTCHAs always protected</span>
+      </div>
+
+      <form id="config-form" class="config-grid">
+        <label class="checkbox"><input type="checkbox" id="cfg-accordions" checked /> Accordions</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-tabs" checked /> Tabs</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-flipcards" checked /> Flipcards</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-carousels" checked /> Carousels / Slides</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-hotgraphics" checked /> Hotgraphics</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-transcripts" checked /> Transcripts / Show More</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-smoothScroll" checked /> Smooth Scroll</label>
+        <label class="checkbox"><input type="checkbox" id="cfg-captureStudyNotes" checked /> Auto-Capture Study Notes</label>
+
+        <label class="field">
+          <span>Step Delay (ms)</span>
+          <input type="number" id="cfg-stepDelayMs" min="100" max="5000" step="50" value="350" />
+        </label>
+        <label class="field">
+          <span>Max Pages / Run</span>
+          <input type="number" id="cfg-maxPagesPerRun" min="1" max="200" value="25" />
+        </label>
+        <label class="field field-wide">
+          <span>When Quiz / Exam / Lab Detected</span>
+          <select id="cfg-onAssessment">
+            <option value="pause">Pause for manual completion (Recommended)</option>
+            <option value="skip">Skip assessment and continue</option>
+          </select>
+        </label>
+      </form>
+
+      <div class="control-buttons">
+        <button id="btn-inspect" class="btn btn-secondary">Inspect Page</button>
+        <button id="btn-sweep" class="btn btn-secondary">Sweep Current Page</button>
+        <button id="btn-start" class="btn btn-primary">Auto-Run Course</button>
+        <button id="btn-pause" class="btn btn-warning">Pause</button>
+        <button id="btn-resume" class="btn btn-success">Resume</button>
+        <button id="btn-stop" class="btn btn-danger">Stop</button>
+      </div>
+    </section>
+
+    <!-- Course Outline -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Course Outline</h2>
+        <button id="btn-scan-outline" class="btn btn-secondary btn-sm">Scan Outline</button>
+      </div>
+      <div id="outline-filters" class="filter-tabs">
+        <button type="button" class="filter-btn active" data-filter="all">All</button>
+        <button type="button" class="filter-btn" data-filter="reading">Remaining Reading</button>
+        <button type="button" class="filter-btn" data-filter="assessments">Quizzes &amp; Labs</button>
+        <button type="button" class="filter-btn" data-filter="completed">Completed</button>
+      </div>
+      <div id="outline-list" class="list-box tall empty-state">
+        Open a course in NetAcad and click <strong>Scan Outline</strong> to list modules, reading topics, and quizzes.
+      </div>
+    </section>
+
+    <!-- Page Inspector & Preview -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Page Inspector &amp; Live Preview</h2>
+        <button id="btn-refresh-screenshot" class="btn btn-secondary btn-sm">Refresh Preview</button>
+      </div>
+      <div id="inspector-widgets" class="widget-chips">
+        <span class="chip">Accordions: 0</span>
+        <span class="chip">Tabs: 0</span>
+        <span class="chip">Flipcards: 0</span>
+        <span class="chip">Carousels: 0</span>
+        <span class="chip">Hotgraphics: 0</span>
+        <span class="chip">Transcripts: 0</span>
+        <span class="chip">Media: 0</span>
+      </div>
+      <div id="inspector-meta" class="inspector-meta">No page inspected yet.</div>
+      <div class="preview-frame">
+        <img id="preview-img" alt="Browser preview" class="hidden" />
+        <div id="preview-placeholder" class="preview-placeholder">Preview unavailable until browser is open.</div>
+      </div>
+    </section>
+
+    <!-- Study Notes & Flashcards -->
+    <section class="card card-full">
+      <div class="card-header">
+        <h2>Study Notes &amp; Flashcards</h2>
+        <div class="btn-group">
+          <button id="btn-capture-notes" class="btn btn-secondary btn-sm">Capture Page</button>
+          <a href="/api/export/study-guide" class="btn btn-ghost btn-sm">Export Study Guide (.md)</a>
+          <a href="/api/export/flashcards" class="btn btn-ghost btn-sm">Export Flashcards (.csv)</a>
+          <button id="btn-clear-notes" class="btn btn-ghost btn-sm">Clear</button>
+        </div>
+      </div>
+      <div id="study-summary" class="widget-chips">
+        <span class="chip">Lessons Captured: 0</span>
+        <span class="chip">Flashcards: 0</span>
+        <span class="chip">Tables: 0</span>
+        <span class="chip">Resources: 0</span>
+      </div>
+      <div id="study-preview" class="list-box empty-state">
+        Sweep a reading page or click <strong>Capture Page</strong> to extract headings, flashcards, addressing tables, and downloadable labs.
+      </div>
+    </section>
+
+    <!-- Live Activity Log -->
+    <section class="card card-full">
+      <div class="card-header">
+        <h2>Live Activity Log</h2>
+        <button id="btn-clear-logs" class="btn btn-ghost btn-sm">Clear Log</button>
+      </div>
+      <div id="log-stream" class="log-stream"></div>
+    </section>
+  </main>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

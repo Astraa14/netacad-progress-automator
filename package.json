@@ -1,0 +1,23 @@
+{
+  "name": "netacad-progress-automator",
+  "version": "1.0.0",
+  "description": "Local web dashboard + Playwright backend to track Cisco NetAcad progress and automate non-graded lesson UI interactions while pausing on login, CAPTCHAs, and graded assessments.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "playwright": "^1.52.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
